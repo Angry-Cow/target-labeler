@@ -61,20 +61,18 @@ export default function App() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(annotations)); } catch {}
   }, [annotations]);
 
-  // Load target photo WITHOUT crossOrigin restriction so it displays in any browser/iframe without CORS issues
+  // Load target photo without CORS restriction
   useEffect(() => {
     setImageLoaded(false);
     setLoadError(false);
     const img = new Image();
-    // Do NOT set crossOrigin = 'anonymous' to avoid CORS blocking across origins
     img.src = currentTarget.imageUrl;
     img.onload = () => {
       imageObjRef.current = img;
       setImageLoaded(true);
       resetView(img.width, img.height);
     };
-    img.onerror = (err) => {
-      console.error('Failed to load image:', currentTarget.imageUrl, err);
+    img.onerror = () => {
       setLoadError(true);
     };
   }, [currentTarget.imageUrl]);
@@ -95,16 +93,16 @@ export default function App() {
     });
   }, []);
 
-  // Update canvas internal pixel size to match container
+  // Update canvas internal pixel resolution to match container
   const updateCanvasSize = useCallback(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
     const rect = container.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      if (canvas.width !== rect.width || canvas.height !== rect.height) {
-        canvas.width = rect.width;
-        canvas.height = rect.height;
+      if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+        canvas.width = Math.floor(rect.width);
+        canvas.height = Math.floor(rect.height);
       }
     }
   }, []);
@@ -315,17 +313,17 @@ export default function App() {
       </header>
 
       {/* ─────────────────────────────────────────────────────────────
-          MAIN BODY: Left Column (List of Files) vs Right Column
+          MAIN BODY: min-h-0 and min-w-0 for Firefox Flexbox compliance
       ───────────────────────────────────────────────────────────── */}
-      <div className="flex flex-1 overflow-hidden p-3 gap-3">
+      <div className="flex-1 min-h-0 flex overflow-hidden p-3 gap-3">
         {/* LEFT COLUMN: List of Files */}
-        <div className="w-72 flex flex-col bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-xl shrink-0">
+        <div className="w-72 shrink-0 flex flex-col min-h-0 bg-slate-900 rounded-xl border border-slate-800 overflow-hidden shadow-xl">
           <div className="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/80 shrink-0">
             <h3 className="font-bold text-xs text-slate-200 uppercase tracking-wider">List of Files ({targets.length})</h3>
             <span className="text-[11px] font-mono text-amber-400">{labeledCount} Done</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
+          <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1.5">
             {targets.map((tgt, idx) => {
               const shotCount = (annotations[tgt.filename] || []).length;
               const isSelected = idx === selectedIdx;
@@ -375,9 +373,9 @@ export default function App() {
         </div>
 
         {/* RIGHT COLUMN: Tool Strip directly on top of the Viewer Box */}
-        <div className="flex-1 flex flex-col h-full overflow-hidden">
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           {/* TOOLBAR DIRECTLY ABOVE THE VIEWER WINDOW */}
-          <div className="flex items-center justify-between px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-t-xl shrink-0">
+          <div className="shrink-0 flex items-center justify-between px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-t-xl z-10">
             {/* Pan / Zoom / Fit / Undo Tools */}
             <div className="flex items-center space-x-1.5">
               <button
@@ -469,20 +467,19 @@ export default function App() {
           {/* THE FIXED VIEWING WINDOW BOX:
               - Sits directly below the control toolbar
               - Has an explicit, clear border (border-2 border-amber-500)
-              - Overflow is strictly hidden: when zoomed, the image extends beyond this box,
-                but ONLY what falls inside this window is visible to the user!
+              - Uses absolute canvas positioning so canvas never collapses in Firefox!
           */}
           <div
             ref={containerRef}
-            className="flex-1 w-full bg-slate-950 rounded-b-xl border-2 border-t-0 border-amber-500 shadow-2xl relative overflow-hidden flex items-center justify-center min-h-[400px]"
+            className="flex-1 min-h-0 w-full bg-slate-950 rounded-b-xl border-2 border-t-0 border-amber-500 shadow-2xl relative overflow-hidden flex items-center justify-center"
           >
             {loadError ? (
-              <div className="text-center p-6 text-slate-400">
+              <div className="text-center p-6 text-slate-400 z-10">
                 <p className="font-bold text-red-400 text-sm mb-1">Failed to load target image</p>
                 <p className="text-xs text-slate-500 font-mono">{currentTarget.imageUrl}</p>
               </div>
             ) : !imageLoaded ? (
-              <div className="flex flex-col items-center justify-center space-y-2 text-slate-400">
+              <div className="flex flex-col items-center justify-center space-y-2 text-slate-400 z-10">
                 <div className="w-8 h-8 border-3 border-amber-400 border-t-transparent rounded-full animate-spin" />
                 <span className="text-xs font-semibold">Loading target photo...</span>
               </div>
@@ -505,11 +502,11 @@ export default function App() {
                 }
               }}
               onMouseUp={() => setIsPanning(false)}
-              className={`w-full h-full block ${panMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
+              className={`absolute inset-0 w-full h-full block ${panMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
             />
 
             {/* Viewport instruction badge */}
-            <div className="absolute bottom-2 left-2 pointer-events-none bg-slate-900/90 backdrop-blur px-2.5 py-1 rounded border border-slate-700 text-[10px] text-slate-400">
+            <div className="absolute bottom-2 left-2 pointer-events-none bg-slate-900/90 backdrop-blur px-2.5 py-1 rounded border border-slate-700 text-[10px] text-slate-400 z-10">
               Viewing Window • Wheel to zoom • Drag to pan • Click to mark
             </div>
           </div>
