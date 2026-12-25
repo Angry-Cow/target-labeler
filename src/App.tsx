@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Trash2, Undo2, Download, ZoomIn, ZoomOut, RotateCcw, 
-  CheckCircle2, ChevronRight, ChevronLeft, Move, Crosshair
+  CheckCircle2, ChevronRight, ChevronLeft, Move
 } from 'lucide-react';
 import manifestData, { TargetItem } from './data/manifest';
 
@@ -61,19 +61,20 @@ export default function App() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(annotations)); } catch {}
   }, [annotations]);
 
-  // Load target photo
+  // Load target photo WITHOUT crossOrigin restriction so it displays in any browser/iframe without CORS issues
   useEffect(() => {
     setImageLoaded(false);
     setLoadError(false);
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    // Do NOT set crossOrigin = 'anonymous' to avoid CORS blocking across origins
     img.src = currentTarget.imageUrl;
     img.onload = () => {
       imageObjRef.current = img;
       setImageLoaded(true);
       resetView(img.width, img.height);
     };
-    img.onerror = () => {
+    img.onerror = (err) => {
+      console.error('Failed to load image:', currentTarget.imageUrl, err);
       setLoadError(true);
     };
   }, [currentTarget.imageUrl]);
@@ -119,8 +120,8 @@ export default function App() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
 
-    // Dark slate background for viewer window
-    ctx.fillStyle = '#050811';
+    // Dark background for viewer window
+    ctx.fillStyle = '#090d16';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.translate(offset.x, offset.y);
@@ -250,7 +251,7 @@ export default function App() {
   return (
     <div className="flex flex-col h-screen w-screen bg-slate-950 text-slate-100 font-sans overflow-hidden select-none">
       {/* ─────────────────────────────────────────────────────────────
-          TOP BANNER: Title & Caliber Tools & Export Control
+          ROW 1 (TOP BANNER): Title + Caliber Tools + Export Control
       ───────────────────────────────────────────────────────────── */}
       <header className="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-800 shrink-0">
         <div className="flex items-center space-x-3">
@@ -265,7 +266,7 @@ export default function App() {
 
           {/* Caliber Tools */}
           <div className="flex items-center space-x-1.5">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Caliber:</span>
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Caliber Tools:</span>
             {Object.keys(calibers).map(cal => (
               <button
                 key={cal}
@@ -280,10 +281,10 @@ export default function App() {
               </button>
             ))}
 
-            <div className="h-3.5 w-px bg-slate-700 mx-1" />
+            <div className="h-3.5 w-px bg-slate-700 mx-1.5" />
 
             <div className="flex items-center space-x-1">
-              <span className="text-xs text-slate-400">Size:</span>
+              <span className="text-xs text-slate-400">Box Size:</span>
               <input
                 type="range" min="10" max="50" value={boxSizePx}
                 onChange={e => setBoxSizePx(Number(e.target.value))}
@@ -300,7 +301,7 @@ export default function App() {
             <span className="text-slate-400">Labeled:</span>
             <span className="font-bold text-amber-400">{labeledCount} / {targets.length}</span>
             <span className="text-slate-600">|</span>
-            <span className="text-slate-400">Holes:</span>
+            <span className="text-slate-400">Total Holes:</span>
             <span className="font-bold text-emerald-400">{totalHolesCount}</span>
           </div>
           <button
@@ -373,7 +374,7 @@ export default function App() {
           </div>
         </div>
 
-        {/* RIGHT WORKSTATION: Toolbar DIRECTLY above the Viewing Window */}
+        {/* RIGHT COLUMN: Tool Strip directly on top of the Viewer Box */}
         <div className="flex-1 flex flex-col h-full overflow-hidden">
           {/* TOOLBAR DIRECTLY ABOVE THE VIEWER WINDOW */}
           <div className="flex items-center justify-between px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-t-xl shrink-0">
@@ -444,7 +445,7 @@ export default function App() {
               </span>
               <span className="text-slate-600">|</span>
               <span className="text-slate-300">
-                Holes on Target: <span className="text-amber-400 font-bold">{currentBoxes.length}</span>
+                Holes: <span className="text-amber-400 font-bold">{currentBoxes.length}</span>
               </span>
               <button
                 onClick={() => setSelectedIdx(prev => Math.max(0, prev - 1))}
@@ -467,13 +468,13 @@ export default function App() {
 
           {/* THE FIXED VIEWING WINDOW BOX:
               - Sits directly below the control toolbar
-              - Has an explicit, clear border (border-2 border-amber-500/80)
+              - Has an explicit, clear border (border-2 border-amber-500)
               - Overflow is strictly hidden: when zoomed, the image extends beyond this box,
                 but ONLY what falls inside this window is visible to the user!
           */}
           <div
             ref={containerRef}
-            className="flex-1 w-full bg-slate-950 rounded-b-xl border-2 border-t-0 border-amber-500/80 shadow-2xl relative overflow-hidden flex items-center justify-center min-h-[400px]"
+            className="flex-1 w-full bg-slate-950 rounded-b-xl border-2 border-t-0 border-amber-500 shadow-2xl relative overflow-hidden flex items-center justify-center min-h-[400px]"
           >
             {loadError ? (
               <div className="text-center p-6 text-slate-400">
